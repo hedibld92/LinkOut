@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LinkOut | Sondage parcours post-urgences
 
-## Getting Started
+App web de validation produit : deux questionnaires (patients / soignants) + espace admin pour consulter les réponses.
 
-First, run the development server:
+## Démarrer en local
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Ouvrir [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+En local, les réponses sont stockées dans `data/responses.json`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Parcours
 
-## Learn More
+| Route | Usage |
+|-------|--------|
+| `/` | Accueil, choix patient / soignant |
+| `/patient` | Questionnaire patients (QR code) |
+| `/soignant` | Questionnaire soignants (lien) |
+| `/admin` | Tableau de bord des réponses |
 
-To learn more about Next.js, take a look at the following resources:
+## Admin
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Mot de passe par défaut : `linkout2026`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+À définir via la variable d'environnement :
 
-## Deploy on Vercel
+```
+ADMIN_PASSWORD=votre_mot_de_passe
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Déployer sur Vercel (avec admin + réponses persistantes)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+L'espace admin fonctionne sur Vercel. Pour que les réponses restent enregistrées, il faut une base Postgres (le fichier local ne survit pas sur Vercel).
+
+1. Poussez le repo sur GitHub, puis importez-le dans [Vercel](https://vercel.com).
+2. Dans le projet Vercel, ajoutez l'intégration **Neon** (Storage > Create Database > Neon) ou collez une `DATABASE_URL` / `POSTGRES_URL`.
+3. Ajoutez aussi :
+   ```
+   ADMIN_PASSWORD=un_mot_de_passe_fort
+   ```
+4. Redéployez.
+
+Une fois en ligne :
+- questionnaires publics sur `/patient` et `/soignant`
+- admin sur `/admin` avec le mot de passe choisi
+- QR code patients généré automatiquement dans l'admin
+
+Sans `DATABASE_URL`, le build fonctionne mais les réponses ne seront pas fiables en production.
