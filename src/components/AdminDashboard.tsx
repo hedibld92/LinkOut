@@ -230,8 +230,8 @@ export function AdminDashboard() {
           </p>
         </div>
         <div className="qr-box">
-          <QRCodeSVG value={`${origin}/patient`} size={140} level="M" />
-          <span>QR code patients</span>
+          <QRCodeSVG value={origin || "/"} size={140} level="M" />
+          <span>QR code accueil</span>
         </div>
       </section>
 
