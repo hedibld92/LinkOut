@@ -21,7 +21,7 @@ function getDatabaseUrl(): string | undefined {
   );
 }
 
-function usePostgres(): boolean {
+function hasPostgresUrl(): boolean {
   return Boolean(getDatabaseUrl());
 }
 
@@ -176,7 +176,7 @@ async function deleteFromFile(id: string): Promise<boolean> {
 }
 
 export async function getAllResponses(): Promise<SurveyResponse[]> {
-  if (usePostgres()) return getAllFromPostgres();
+  if (hasPostgresUrl()) return getAllFromPostgres();
   return getAllFromFile();
 }
 
@@ -185,11 +185,11 @@ export async function saveResponse(
   answers: Record<string, string>,
   userAgent?: string
 ): Promise<SurveyResponse> {
-  if (usePostgres()) return saveToPostgres(audience, answers, userAgent);
+  if (hasPostgresUrl()) return saveToPostgres(audience, answers, userAgent);
   return saveToFile(audience, answers, userAgent);
 }
 
 export async function deleteResponse(id: string): Promise<boolean> {
-  if (usePostgres()) return deleteFromPostgres(id);
+  if (hasPostgresUrl()) return deleteFromPostgres(id);
   return deleteFromFile(id);
 }
