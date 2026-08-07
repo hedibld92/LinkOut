@@ -4,12 +4,29 @@ import { createHmac, timingSafeEqual } from "crypto";
 const COOKIE_NAME = "linkout_admin";
 const TOKEN_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 
-function getSecret(): string {
-  return process.env.ADMIN_PASSWORD || "linkout2026";
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(
+      `${name} manquante. Définissez cette variable d'environnement pour utiliser l'espace admin.`
+    );
+  }
+  return value;
+}
+
+function getAdminPassword(): string {
+  return requireEnv("ADMIN_PASSWORD");
+}
+
+// Clé de signature HMAC des tokens de session, distincte du mot de passe :
+// changer le mot de passe ne doit pas invalider les sessions en cours, et
+// inversement une fuite de l'un ne doit pas compromettre l'autre.
+function getSessionSecret(): string {
+  return requireEnv("ADMIN_SESSION_SECRET");
 }
 
 function sign(payload: string): string {
-  return createHmac("sha256", getSecret()).update(payload).digest("hex");
+  return createHmac("sha256", getSessionSecret()).update(payload).digest("hex");
 }
 
 export function createAdminToken(): string {
@@ -37,7 +54,7 @@ export function verifyAdminToken(token: string | undefined): boolean {
 }
 
 export function checkPassword(password: string): boolean {
-  const expected = getSecret();
+  const expected = getAdminPassword();
   try {
     const a = Buffer.from(password);
     const b = Buffer.from(expected);

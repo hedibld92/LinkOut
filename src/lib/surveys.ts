@@ -327,6 +327,18 @@ export function getSurvey(audience: SurveyAudience): SurveyDefinition {
   return audience === "patient" ? patientSurvey : soignantSurvey;
 }
 
+// Clés d'answers réellement définies par ce sondage (questions + champs
+// conditionnels) : sert d'allowlist côté API pour ne jamais stocker des clés
+// arbitraires envoyées dans une requête.
+export function getAnswerKeys(survey: SurveyDefinition): Set<string> {
+  const keys = new Set<string>();
+  for (const question of survey.questions) {
+    keys.add(question.id);
+    if (question.conditionalText) keys.add(question.conditionalText.fieldId);
+  }
+  return keys;
+}
+
 export function getOptionLabel(
   survey: SurveyDefinition,
   questionId: string,
