@@ -13,19 +13,30 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Non autorisé." }, { status: 401 });
   }
 
-  const audience = request.nextUrl.searchParams.get("audience");
-  const responses = await getAllResponses();
-  const filtered =
-    audience && isAudience(audience)
-      ? responses.filter((r) => r.audience === audience)
-      : responses;
+  try {
+    const audience = request.nextUrl.searchParams.get("audience");
+    const responses = await getAllResponses();
+    const filtered =
+      audience && isAudience(audience)
+        ? responses.filter((r) => r.audience === audience)
+        : responses;
 
-  return NextResponse.json({
-    responses: filtered.sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    ),
-  });
+    return NextResponse.json({
+      responses: filtered.sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      ),
+    });
+  } catch (error) {
+    console.error("GET /api/responses", error);
+    return NextResponse.json(
+      {
+        error:
+          "Impossible de lire les réponses. Vérifiez la connexion Neon sur Vercel.",
+      },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -90,13 +101,24 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const entry = await saveResponse(
-    body.audience,
-    sanitized,
-    request.headers.get("user-agent") ?? undefined
-  );
+  try {
+    const entry = await saveResponse(
+      body.audience,
+      sanitized,
+      request.headers.get("user-agent") ?? undefined
+    );
 
-  return NextResponse.json({ ok: true, id: entry.id }, { status: 201 });
+    return NextResponse.json({ ok: true, id: entry.id }, { status: 201 });
+  } catch (error) {
+    console.error("POST /api/responses", error);
+    return NextResponse.json(
+      {
+        error:
+          "Enregistrement impossible. Vérifiez la connexion Neon sur Vercel.",
+      },
+      { status: 500 }
+    );
+  }
 }
 
 export async function DELETE(request: NextRequest) {

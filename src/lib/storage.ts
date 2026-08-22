@@ -11,14 +11,55 @@ export interface SurveyResponse {
 }
 
 function getDatabaseUrl(): string | undefined {
-  return (
+  const direct =
     process.env.DATABASE_URL ||
     process.env.POSTGRES_URL ||
     process.env.POSTGRES_PRISMA_URL ||
     process.env.DATABASE_URL_UNPOOLED ||
-    process.env.POSTGRES_URL_NON_POOLING ||
-    undefined
-  );
+    process.env.POSTGRES_URL_NON_POOLING;
+
+  if (direct) return direct;
+
+  const host = process.env.PGHOST || process.env.POSTGRES_HOST;
+  const user = process.env.PGUSER || process.env.POSTGRES_USER;
+  const password = process.env.PGPASSWORD || process.env.POSTGRES_PASSWORD;
+  const database = process.env.PGDATABASE || process.env.POSTGRES_DATABASE;
+
+  if (host && user && password && database) {
+    const encodedUser = encodeURIComponent(user);
+    const encodedPassword = encodeURIComponent(password);
+    return `postgresql://${encodedUser}:${encodedPassword}@${host}/${database}?sslmode=require`;
+  }
+
+  return undefined;
+}
+
+export function getStorageMode(): "postgres" | "file" {
+  return getDatabaseUrl() ? "postgres" : "file";
+}
+
+export async function checkDatabaseConnection(): Promise<{
+  ok: boolean;
+  mode: "postgres" | "file";
+  error?: string;
+}> {
+  const mode = getStorageMode();
+  if (mode === "file") {
+    return { ok: false, mode, error: "Aucune variable Neon/Postgres détectée." };
+  }
+
+  try {
+    await ensureTable();
+    const db = sql();
+    await db`SELECT 1 AS ok`;
+    return { ok: true, mode };
+  } catch (error) {
+    return {
+      ok: false,
+      mode,
+      error: error instanceof Error ? error.message : "Connexion impossible.",
+    };
+  }
 }
 
 function usePostgres(): boolean {
@@ -97,7 +138,7 @@ async function saveToPostgres(
     VALUES (
       ${entry.id},
       ${entry.audience},
-      ${entry.answers},
+      ${JSON.stringify(entry.answers)},
       ${entry.createdAt},
       ${entry.userAgent ?? null}
     )
@@ -118,7 +159,7 @@ async function upsertToPostgres(entry: SurveyResponse): Promise<"imported" | "up
       UPDATE survey_responses
       SET
         audience = ${entry.audience},
-        answers = ${entry.answers},
+        answers = ${JSON.stringify(entry.answers)}::jsonb,
         created_at = ${entry.createdAt}
       WHERE id = ${entry.id}
     `;
@@ -130,7 +171,7 @@ async function upsertToPostgres(entry: SurveyResponse): Promise<"imported" | "up
     VALUES (
       ${entry.id},
       ${entry.audience},
-      ${entry.answers},
+      ${JSON.stringify(entry.answers)},
       ${entry.createdAt},
       ${entry.userAgent ?? null}
     )
