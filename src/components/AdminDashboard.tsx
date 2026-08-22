@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import {
   getOptionLabel,
@@ -27,6 +27,9 @@ export function AdminDashboard() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [origin, setOrigin] = useState("");
   const [loading, setLoading] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadResponses = useCallback(async () => {
     setLoading(true);
@@ -111,6 +114,7 @@ export function AdminDashboard() {
   }
 
   function exportCsv() {
+    setImportMessage(null);
     const rows: string[][] = [
       ["id", "audience", "date", "question", "reponse", "label"],
     ];
@@ -144,6 +148,53 @@ export function AdminDashboard() {
     URL.revokeObjectURL(url);
   }
 
+  async function handleImport(file: File) {
+    setImporting(true);
+    setImportMessage(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const res = await fetch("/api/responses/import", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = (await res.json()) as {
+        error?: string;
+        imported?: number;
+        updated?: number;
+        skipped?: number;
+        total?: number;
+        errors?: string[];
+      };
+
+      if (!res.ok) {
+        setImportMessage(data.error ?? "Import impossible.");
+        return;
+      }
+
+      const parts = [
+        `${data.imported ?? 0} importée(s)`,
+        `${data.updated ?? 0} mise(s) à jour`,
+      ];
+      if (data.skipped) parts.push(`${data.skipped} ignorée(s)`);
+
+      setImportMessage(`Import terminé : ${parts.join(", ")}.`);
+      await loadResponses();
+    } catch {
+      setImportMessage("Erreur réseau pendant l'import.");
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  function triggerImport() {
+    fileInputRef.current?.click();
+  }
+
   if (authenticated === null) {
     return <div className="admin-loading">Chargement…</div>;
   }
@@ -154,8 +205,8 @@ export function AdminDashboard() {
         <p className="eyebrow">Espace admin</p>
         <h1>Les réponses</h1>
         <p className="admin-login-sub">
-          Consultez les retours patients et soignants, exportez-les ou
-          récupérez le QR code.
+          Consultez les retours patients et soignants, exportez-les, importez un
+          CSV de sauvegarde ou récupérez le QR code.
         </p>
         <form onSubmit={handleLogin} className="login-form">
           <label htmlFor="password">Mot de passe</label>
@@ -185,6 +236,24 @@ export function AdminDashboard() {
           <h1>Réponses du sondage</h1>
         </div>
         <div className="admin-header-actions">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,text/csv"
+            className="sr-only"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void handleImport(file);
+            }}
+          />
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={triggerImport}
+            disabled={importing}
+          >
+            {importing ? "Import…" : "Importer un CSV"}
+          </button>
           <button type="button" className="btn btn-secondary" onClick={exportCsv}>
             Exporter en CSV
           </button>
@@ -193,6 +262,12 @@ export function AdminDashboard() {
           </button>
         </div>
       </header>
+
+      {importMessage && (
+        <p className={`import-message ${importMessage.includes("Impossible") || importMessage.includes("Erreur") ? "form-error" : "import-success"}`}>
+          {importMessage}
+        </p>
+      )}
 
       <section className="stats-grid">
         <article className="stat">

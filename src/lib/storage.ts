@@ -106,6 +106,59 @@ async function saveToPostgres(
   return entry;
 }
 
+async function upsertToPostgres(entry: SurveyResponse): Promise<"imported" | "updated"> {
+  await ensureTable();
+  const db = sql();
+  const existing = await db`
+    SELECT id FROM survey_responses WHERE id = ${entry.id} LIMIT 1
+  `;
+
+  if (existing.length > 0) {
+    await db`
+      UPDATE survey_responses
+      SET
+        audience = ${entry.audience},
+        answers = ${entry.answers},
+        created_at = ${entry.createdAt}
+      WHERE id = ${entry.id}
+    `;
+    return "updated";
+  }
+
+  await db`
+    INSERT INTO survey_responses (id, audience, answers, created_at, user_agent)
+    VALUES (
+      ${entry.id},
+      ${entry.audience},
+      ${entry.answers},
+      ${entry.createdAt},
+      ${entry.userAgent ?? null}
+    )
+  `;
+  return "imported";
+}
+
+async function importToPostgres(
+  responses: SurveyResponse[]
+): Promise<{ imported: number; updated: number; skipped: number }> {
+  let imported = 0;
+  let updated = 0;
+  let skipped = 0;
+
+  for (const entry of responses) {
+    if (!entry.id || !entry.audience || !entry.answers) {
+      skipped += 1;
+      continue;
+    }
+
+    const result = await upsertToPostgres(entry);
+    if (result === "updated") updated += 1;
+    else imported += 1;
+  }
+
+  return { imported, updated, skipped };
+}
+
 async function deleteFromPostgres(id: string): Promise<boolean> {
   await ensureTable();
   const db = sql();
@@ -175,6 +228,38 @@ async function deleteFromFile(id: string): Promise<boolean> {
   return true;
 }
 
+async function importToFile(
+  responses: SurveyResponse[]
+): Promise<{ imported: number; updated: number; skipped: number }> {
+  const { fs, dataFile, ensureStore } = await getFileStore();
+  await ensureStore();
+  const existing = await getAllFromFile();
+  const byId = new Map(existing.map((r) => [r.id, r]));
+
+  let imported = 0;
+  let updated = 0;
+  let skipped = 0;
+
+  for (const entry of responses) {
+    if (!entry.id || !entry.audience || !entry.answers) {
+      skipped += 1;
+      continue;
+    }
+
+    if (byId.has(entry.id)) updated += 1;
+    else imported += 1;
+
+    byId.set(entry.id, entry);
+  }
+
+  const merged = Array.from(byId.values()).sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+
+  await fs.writeFile(dataFile, JSON.stringify(merged, null, 2), "utf8");
+  return { imported, updated, skipped };
+}
+
 export async function getAllResponses(): Promise<SurveyResponse[]> {
   if (usePostgres()) return getAllFromPostgres();
   return getAllFromFile();
@@ -192,4 +277,11 @@ export async function saveResponse(
 export async function deleteResponse(id: string): Promise<boolean> {
   if (usePostgres()) return deleteFromPostgres(id);
   return deleteFromFile(id);
+}
+
+export async function importResponses(
+  responses: SurveyResponse[]
+): Promise<{ imported: number; updated: number; skipped: number }> {
+  if (usePostgres()) return importToPostgres(responses);
+  return importToFile(responses);
 }
