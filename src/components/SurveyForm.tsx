@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import type { SurveyDefinition } from "@/lib/surveys";
 
 interface SurveyFormProps {
@@ -83,9 +84,9 @@ export function SurveyForm({ survey }: SurveyFormProps) {
           Vos réponses nous aident à décider si cet outil a vraiment sa place
           après une sortie des urgences.
         </p>
-        <a href="/" className="btn btn-secondary">
+        <Link href="/" className="btn btn-secondary">
           Retour à l&apos;accueil
-        </a>
+        </Link>
       </div>
     );
   }

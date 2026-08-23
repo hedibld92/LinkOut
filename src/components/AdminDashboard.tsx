@@ -48,6 +48,8 @@ export function AdminDashboard() {
   }, []);
 
   useEffect(() => {
+    // window is unavailable during SSR, so origin can only be set post-mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setOrigin(window.location.origin);
     void (async () => {
       const res = await fetch("/api/auth");
